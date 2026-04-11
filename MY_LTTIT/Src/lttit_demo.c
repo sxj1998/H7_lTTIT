@@ -15,6 +15,8 @@
 #include "radix.h"
 #include "rbtree.h"
 #include "stack.h"
+#include "vfs.h"
+#include "vfs_port.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -105,6 +107,43 @@ static void LTTIT_Demo_RunFs(LTTIT_DemoResult *result)
         (strcmp(entries[0].name, "test.txt") == 0));
 
     fs_port_deinit(&sb);
+}
+
+static void LTTIT_Demo_RunVfs(LTTIT_DemoResult *result)
+{
+    struct vnode *fs_node;
+    struct vnode *uart_node;
+    char dump_buf[128];
+    struct vfs_dump_ctx dump_ctx;
+    int dump_len;
+
+    result->vfs_passed = 0U;
+    result->vfs_entries = 0U;
+
+    memset(dump_buf, 0, sizeof(dump_buf));
+    vfs_port_init();
+
+    fs_node = vfs_walk("/fs");
+    uart_node = vfs_walk("/dev/uart1");
+
+    dump_ctx.buf = dump_buf;
+    dump_ctx.len = (int)sizeof(dump_buf);
+    dump_ctx.pos = 0;
+    dump_len = vfs_dump(&dump_ctx);
+
+    if (dump_len > 0) {
+        if (strstr(dump_buf, "fs -> stm32h750:/fs") != NULL) {
+            result->vfs_entries++;
+        }
+        if (strstr(dump_buf, "dev/uart1 -> stm32h750:/uart/1") != NULL) {
+            result->vfs_entries++;
+        }
+    }
+
+    result->vfs_passed = (uint8_t)(
+        (fs_node != NULL) &&
+        (uart_node != NULL) &&
+        (result->vfs_entries == 2U));
 }
 
 static void LTTIT_Demo_RunMg(LTTIT_DemoResult *result)
@@ -267,10 +306,12 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
     result->mg_bump_passed = 0U;
     result->mg_passed = 0U;
     result->fs_passed = 0U;
+    result->vfs_passed = 0U;
     result->mg_heap_before = 0U;
     result->mg_heap_after = 0U;
     result->mg_bump_used = 0U;
     result->fs_entries = 0U;
+    result->vfs_entries = 0U;
 
     list_node_init(&queue_head);
     list_node_init(&stack_head);
@@ -391,6 +432,7 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
 
     LTTIT_Demo_RunMg(result);
     LTTIT_Demo_RunFs(result);
+    LTTIT_Demo_RunVfs(result);
 
     result->passed = (uint8_t)(
         (result->queue_passed != 0U) &&
@@ -401,7 +443,8 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
         (result->radix_passed != 0U) &&
         (result->pttree_passed != 0U) &&
         (result->mg_passed != 0U) &&
-        (result->fs_passed != 0U));
+        (result->fs_passed != 0U) &&
+        (result->vfs_passed != 0U));
 
     g_last_demo_result = *result;
 }

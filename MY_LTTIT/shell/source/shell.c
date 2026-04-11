@@ -4,6 +4,7 @@
 #include "fs.h"
 #include "heap.h"
 #include "lttit_demo.h"
+#include "vfs.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -40,7 +41,7 @@ static int cmd_help(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    comm_write("commands: help mem demo ls cat touch mkdir cd\r\n", 47);
+    comm_write("commands: help mem demo ls cat touch mkdir cd vfs\r\n", 51);
     return 0;
 }
 
@@ -82,7 +83,7 @@ static int cmd_demo(int argc, char **argv)
     }
 
     len = snprintf(buf, sizeof(buf),
-                   "demo result=%s lib=%s mg=%s fs=%s qp=%u sp=%u hp=%u pp=%u rb=%u rx=%u pt=%u mp=%u fe=%u\r\n",
+                   "demo result=%s lib=%s mg=%s fs=%s vfs=%s qp=%u sp=%u hp=%u pp=%u rb=%u rx=%u pt=%u mp=%u fe=%u ve=%u\r\n",
                    (result->passed != 0U) ? "PASS" : "FAIL",
                    ((result->queue_passed != 0U) &&
                     (result->stack_passed != 0U) &&
@@ -93,6 +94,7 @@ static int cmd_demo(int argc, char **argv)
                     (result->pttree_passed != 0U)) ? "PASS" : "FAIL",
                    (result->mg_passed != 0U) ? "PASS" : "FAIL",
                    (result->fs_passed != 0U) ? "PASS" : "FAIL",
+                   (result->vfs_passed != 0U) ? "PASS" : "FAIL",
                    (unsigned)result->queue_passed,
                    (unsigned)result->stack_passed,
                    (unsigned)result->hashmap_passed,
@@ -101,7 +103,8 @@ static int cmd_demo(int argc, char **argv)
                    (unsigned)result->radix_passed,
                    (unsigned)result->pttree_passed,
                    (unsigned)result->mg_passed,
-                   (unsigned)result->fs_entries);
+                   (unsigned)result->fs_entries,
+                   (unsigned)result->vfs_entries);
     if (len > 0) {
         comm_write(buf, len);
     }
@@ -222,6 +225,30 @@ static int cmd_cd(int argc, char **argv)
     return 0;
 }
 
+static int cmd_vfs(int argc, char **argv)
+{
+    char buf[160];
+    struct vfs_dump_ctx ctx;
+    int len;
+
+    (void)argc;
+    (void)argv;
+
+    memset(buf, 0, sizeof(buf));
+    ctx.buf = buf;
+    ctx.len = (int)sizeof(buf);
+    ctx.pos = 0;
+
+    len = vfs_dump(&ctx);
+    if (len <= 0) {
+        comm_write("vfs empty\r\n", 11);
+        return 0;
+    }
+
+    comm_write(buf, len);
+    return 0;
+}
+
 struct cmd_entry {
     const char *name;
     int (*func)(int argc, char **argv);
@@ -236,6 +263,7 @@ static const struct cmd_entry cmd_table[] = {
     {"touch", cmd_touch},
     {"mkdir", cmd_mkdir},
     {"cd", cmd_cd},
+    {"vfs", cmd_vfs},
     {NULL, NULL}
 };
 

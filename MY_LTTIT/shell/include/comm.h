@@ -15,6 +15,7 @@ typedef struct {
 extern comm_t *comm;
 
 void comm_init_uart(void *ctx);
+void comm_uart_irq_handler(void);
 
 static inline void comm_putc(char c)
 {

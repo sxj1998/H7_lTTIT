@@ -6,6 +6,7 @@
 #include "shell.h"
 #include "spi.h"
 #include "tim.h"
+#include "vfs_port.h"
 
 #include "lcd.h"
 #include <stdio.h>
@@ -52,6 +53,7 @@ int main(void)
   LTTIT_Demo_Run(&demo_result);
   fs_port_init();
   fs_port_mount(&fs_sb);
+  vfs_port_init();
 
   LCD_InitDisplay();
   ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, 0, ST7735Ctx.Width, ST7735Ctx.Height, BLACK);
@@ -67,7 +69,7 @@ int main(void)
   }
 
   printf("Hello World\r\n");
-  printf("LTTIT demo: queue=%s stack=%s hashmap=%s prefix=%s rbtree=%s radix=%s pttree=%s mg=%s fs=%s result=%s\r\n",
+  printf("LTTIT demo: queue=%s stack=%s hashmap=%s prefix=%s rbtree=%s radix=%s pttree=%s mg=%s fs=%s vfs=%s result=%s\r\n",
          (demo_result.queue_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.stack_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.hashmap_passed != 0U) ? "PASS" : "FAIL",
@@ -77,6 +79,7 @@ int main(void)
          (demo_result.pttree_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.mg_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
+         (demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.passed != 0U) ? "PASS" : "FAIL");
   printf("LTTIT values: queue_sum=%lu stack_sum=%lu prefix_hits=%lu rbtree_sum=%lu radix=%lu pttree=%lu\r\n",
          demo_result.queue_sum,
@@ -96,7 +99,10 @@ int main(void)
   printf("LTTIT fs: fs_passed=%s entries=%lu\r\n",
          (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
          demo_result.fs_entries);
-  printf("Shell ready: help | mem | demo | ls | cat | touch | mkdir | cd\r\n");
+  printf("LTTIT vfs: vfs_passed=%s entries=%lu\r\n",
+         (demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
+         demo_result.vfs_entries);
+  printf("Shell ready: help | mem | demo | ls | cat | touch | mkdir | cd | vfs\r\n");
 
   while (1)
   {
@@ -220,7 +226,9 @@ static void USART1_Init(void)
   USART1->CR3 = 0;
   USART1->PRESC = 0;
   USART1->BRR = HAL_RCC_GetPCLK2Freq() / kUartBaudrate;
-  USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
+  USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_UE;
+  HAL_NVIC_SetPriority(USART1_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(USART1_IRQn);
 }
 
 static void USART1_WriteChar(uint8_t ch)

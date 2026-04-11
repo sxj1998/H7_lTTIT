@@ -19,6 +19,7 @@ typedef struct {
     uint8_t mg_bump_passed;
     uint8_t mg_passed;
     uint8_t fs_passed;
+    uint8_t vfs_passed;
     uint32_t queue_sum;
     uint32_t stack_sum;
     uint32_t prefix_hits;
@@ -29,6 +30,7 @@ typedef struct {
     uint32_t mg_heap_after;
     uint32_t mg_bump_used;
     uint32_t fs_entries;
+    uint32_t vfs_entries;
 } LTTIT_DemoResult;
 
 void LTTIT_Demo_Run(LTTIT_DemoResult *result);
