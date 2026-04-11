@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT96</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../Drivers/BSP/ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../Drivers/BSP/ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -608,6 +608,21 @@
               <FileName>shell.c</FileName>
               <FileType>1</FileType>
               <FilePath>../shell/source/shell.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/fs</GroupName>
+          <Files>
+            <File>
+              <FileName>fs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs.c</FilePath>
+            </File>
+            <File>
+              <FileName>fs_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs_port.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1074,7 +1089,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT96,W25Qxx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1343,6 +1358,21 @@
               <FileName>shell.c</FileName>
               <FileType>1</FileType>
               <FilePath>../shell/source/shell.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/fs</GroupName>
+          <Files>
+            <File>
+              <FileName>fs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs.c</FilePath>
+            </File>
+            <File>
+              <FileName>fs_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs_port.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1809,7 +1839,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT18</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2078,6 +2108,21 @@
               <FileName>shell.c</FileName>
               <FileType>1</FileType>
               <FilePath>../shell/source/shell.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/fs</GroupName>
+          <Files>
+            <File>
+              <FileName>fs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs.c</FilePath>
+            </File>
+            <File>
+              <FileName>fs_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs_port.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -2544,7 +2589,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT18,W25Qxx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2813,6 +2858,21 @@
               <FileName>shell.c</FileName>
               <FileType>1</FileType>
               <FilePath>../shell/source/shell.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/fs</GroupName>
+          <Files>
+            <File>
+              <FileName>fs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs.c</FilePath>
+            </File>
+            <File>
+              <FileName>fs_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../fs/source/fs_port.c</FilePath>
             </File>
           </Files>
         </Group>

@@ -1,5 +1,6 @@
 #include "main.h"
 #include "comm.h"
+#include "fs_port.h"
 #include "gpio.h"
 #include "lttit_demo.h"
 #include "shell.h"
@@ -34,6 +35,7 @@ int fputc(int ch, FILE *f)
 int main(void)
 {
   LTTIT_DemoResult demo_result = {0};
+  struct superblock fs_sb = {0};
 
   MPU_Config();
   CPU_CACHE_Enable();
@@ -48,6 +50,8 @@ int main(void)
   comm_init_uart(NULL);
   shell_init();
   LTTIT_Demo_Run(&demo_result);
+  fs_port_init();
+  fs_port_mount(&fs_sb);
 
   LCD_InitDisplay();
   ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, 0, ST7735Ctx.Width, ST7735Ctx.Height, BLACK);
@@ -63,7 +67,7 @@ int main(void)
   }
 
   printf("Hello World\r\n");
-  printf("LTTIT demo: queue=%s stack=%s hashmap=%s prefix=%s rbtree=%s radix=%s pttree=%s mg=%s result=%s\r\n",
+  printf("LTTIT demo: queue=%s stack=%s hashmap=%s prefix=%s rbtree=%s radix=%s pttree=%s mg=%s fs=%s result=%s\r\n",
          (demo_result.queue_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.stack_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.hashmap_passed != 0U) ? "PASS" : "FAIL",
@@ -72,6 +76,7 @@ int main(void)
          (demo_result.radix_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.pttree_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.mg_passed != 0U) ? "PASS" : "FAIL",
+         (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
          (demo_result.passed != 0U) ? "PASS" : "FAIL");
   printf("LTTIT values: queue_sum=%lu stack_sum=%lu prefix_hits=%lu rbtree_sum=%lu radix=%lu pttree=%lu\r\n",
          demo_result.queue_sum,
@@ -88,7 +93,10 @@ int main(void)
          (demo_result.mg_bump_passed != 0U) ? "PASS" : "FAIL",
          demo_result.mg_heap_before,
          demo_result.mg_heap_after);
-  printf("Shell ready: help | mem | demo\r\n");
+  printf("LTTIT fs: fs_passed=%s entries=%lu\r\n",
+         (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
+         demo_result.fs_entries);
+  printf("Shell ready: help | mem | demo | ls | cat | touch | mkdir | cd\r\n");
 
   while (1)
   {

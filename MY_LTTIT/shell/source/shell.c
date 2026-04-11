@@ -1,6 +1,7 @@
 #include "shell.h"
 
 #include "comm.h"
+#include "fs.h"
 #include "heap.h"
 #include "lttit_demo.h"
 
@@ -9,15 +10,37 @@
 
 static char linebuf[SHELL_MAX_LINE];
 static char *argv_buf[SHELL_MAX_ARGS];
+static char cwd[64];
+static char shell_path[64];
 static int line_pos;
 static int prompt_shown;
+
+static void make_abs_path(char *out, const char *in)
+{
+    if ((in == NULL) || (in[0] == '\0')) {
+        strcpy(out, cwd[0] != '\0' ? cwd : "/");
+        return;
+    }
+
+    if (in[0] == '/') {
+        strncpy(out, in, 63);
+        out[63] = '\0';
+        return;
+    }
+
+    if ((cwd[0] == '\0') || (strcmp(cwd, "/") == 0)) {
+        snprintf(out, 64, "/%s", in);
+    } else {
+        snprintf(out, 64, "%s/%s", cwd, in);
+    }
+}
 
 static int cmd_help(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
 
-    comm_write("commands: help mem demo\r\n", 25);
+    comm_write("commands: help mem demo ls cat touch mkdir cd\r\n", 47);
     return 0;
 }
 
@@ -46,49 +69,156 @@ static int cmd_mem(int argc, char **argv)
 static int cmd_demo(int argc, char **argv)
 {
     char buf[256];
-    LTTIT_DemoResult result;
+    const LTTIT_DemoResult *result;
     int len;
 
     (void)argc;
     (void)argv;
 
-    memset(&result, 0, sizeof(result));
-    LTTIT_Demo_Run(&result);
+    result = LTTIT_Demo_GetLastResult();
+    if (result == NULL) {
+        comm_write("demo unavailable\r\n", 18);
+        return -1;
+    }
 
     len = snprintf(buf, sizeof(buf),
-                   "demo result=%s lib=%s mg=%s qp=%u sp=%u hp=%u pp=%u rb=%u rx=%u pt=%u mp=%u\r\n",
-                   (result.passed != 0U) ? "PASS" : "FAIL",
-                   ((result.queue_passed != 0U) &&
-                    (result.stack_passed != 0U) &&
-                    (result.hashmap_passed != 0U) &&
-                    (result.prefix_passed != 0U) &&
-                    (result.rbtree_passed != 0U) &&
-                    (result.radix_passed != 0U) &&
-                    (result.pttree_passed != 0U)) ? "PASS" : "FAIL",
-                   (result.mg_passed != 0U) ? "PASS" : "FAIL",
-                   (unsigned)result.queue_passed,
-                   (unsigned)result.stack_passed,
-                   (unsigned)result.hashmap_passed,
-                   (unsigned)result.prefix_passed,
-                   (unsigned)result.rbtree_passed,
-                   (unsigned)result.radix_passed,
-                   (unsigned)result.pttree_passed,
-                   (unsigned)result.mg_passed);
+                   "demo result=%s lib=%s mg=%s fs=%s qp=%u sp=%u hp=%u pp=%u rb=%u rx=%u pt=%u mp=%u fe=%u\r\n",
+                   (result->passed != 0U) ? "PASS" : "FAIL",
+                   ((result->queue_passed != 0U) &&
+                    (result->stack_passed != 0U) &&
+                    (result->hashmap_passed != 0U) &&
+                    (result->prefix_passed != 0U) &&
+                    (result->rbtree_passed != 0U) &&
+                    (result->radix_passed != 0U) &&
+                    (result->pttree_passed != 0U)) ? "PASS" : "FAIL",
+                   (result->mg_passed != 0U) ? "PASS" : "FAIL",
+                   (result->fs_passed != 0U) ? "PASS" : "FAIL",
+                   (unsigned)result->queue_passed,
+                   (unsigned)result->stack_passed,
+                   (unsigned)result->hashmap_passed,
+                   (unsigned)result->prefix_passed,
+                   (unsigned)result->rbtree_passed,
+                   (unsigned)result->radix_passed,
+                   (unsigned)result->pttree_passed,
+                   (unsigned)result->mg_passed,
+                   (unsigned)result->fs_entries);
     if (len > 0) {
         comm_write(buf, len);
     }
 
     len = snprintf(buf, sizeof(buf),
                    "demo values: queue=%u stack=%u prefix=%u rbtree=%u radix=%u pttree=%u\r\n",
-                   (unsigned)result.queue_sum,
-                   (unsigned)result.stack_sum,
-                   (unsigned)result.prefix_hits,
-                   (unsigned)result.rbtree_sum,
-                   (unsigned)result.radix_value,
-                   (unsigned)result.pttree_value);
+                   (unsigned)result->queue_sum,
+                   (unsigned)result->stack_sum,
+                   (unsigned)result->prefix_hits,
+                   (unsigned)result->rbtree_sum,
+                   (unsigned)result->radix_value,
+                   (unsigned)result->pttree_value);
     if (len > 0) {
         comm_write(buf, len);
     }
+    return 0;
+}
+
+static int cmd_ls(int argc, char **argv)
+{
+    struct dirent entries[8];
+    int nread;
+    int i;
+
+    make_abs_path(shell_path, (argc > 1) ? argv[1] : cwd);
+    if (fs_readdir(shell_path, entries, 8, &nread) != 0) {
+        comm_write("ls failed\r\n", 11);
+        return -1;
+    }
+
+    for (i = 0; i < nread; i++) {
+        comm_write(entries[i].name, (int)strlen(entries[i].name));
+        comm_write("\r\n", 2);
+    }
+    return 0;
+}
+
+static int cmd_touch(int argc, char **argv)
+{
+    struct inode *ino;
+
+    if (argc < 2) {
+        return -1;
+    }
+
+    make_abs_path(shell_path, argv[1]);
+    if (fs_open(shell_path, O_CREAT | O_RDWR, &ino) != 0) {
+        comm_write("touch failed\r\n", 14);
+        return -1;
+    }
+    fs_close(ino);
+    return 0;
+}
+
+static int cmd_cat(int argc, char **argv)
+{
+    struct inode *ino;
+    char buf[64];
+    int len;
+
+    if (argc < 2) {
+        return -1;
+    }
+
+    make_abs_path(shell_path, argv[1]);
+    if (fs_open(shell_path, O_RDONLY, &ino) != 0) {
+        comm_write("cat failed\r\n", 12);
+        return -1;
+    }
+
+    len = fs_read(ino, 0U, buf, sizeof(buf) - 1);
+    fs_close(ino);
+    if (len < 0) {
+        comm_write("cat read failed\r\n", 17);
+        return -1;
+    }
+
+    buf[len] = '\0';
+    comm_write(buf, len);
+    comm_write("\r\n", 2);
+    return 0;
+}
+
+static int cmd_mkdir(int argc, char **argv)
+{
+    struct inode *ino;
+
+    if (argc < 2) {
+        return -1;
+    }
+
+    make_abs_path(shell_path, argv[1]);
+    if (fs_mkdir(shell_path, &ino) != 0) {
+        comm_write("mkdir failed\r\n", 14);
+        return -1;
+    }
+    fs_close(ino);
+    return 0;
+}
+
+static int cmd_cd(int argc, char **argv)
+{
+    struct dirent entries[1];
+    int nread;
+
+    if (argc < 2) {
+        return -1;
+    }
+
+    make_abs_path(shell_path, argv[1]);
+    if (fs_readdir(shell_path, entries, 1, &nread) != 0) {
+        comm_write("cd failed\r\n", 11);
+        return -1;
+    }
+
+    strncpy(cwd, shell_path, sizeof(cwd) - 1);
+    cwd[sizeof(cwd) - 1] = '\0';
     return 0;
 }
 
@@ -101,6 +231,11 @@ static const struct cmd_entry cmd_table[] = {
     {"help", cmd_help},
     {"mem", cmd_mem},
     {"demo", cmd_demo},
+    {"ls", cmd_ls},
+    {"cat", cmd_cat},
+    {"touch", cmd_touch},
+    {"mkdir", cmd_mkdir},
+    {"cd", cmd_cd},
     {NULL, NULL}
 };
 
@@ -108,6 +243,7 @@ void shell_init(void)
 {
     line_pos = 0;
     prompt_shown = 0;
+    strcpy(cwd, "/");
     memset(linebuf, 0, sizeof(linebuf));
 }
 

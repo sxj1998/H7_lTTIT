@@ -1,6 +1,8 @@
 #include "lttit_demo.h"
 
 #include "hashmap.h"
+#include "fs.h"
+#include "fs_port.h"
 #include "link_list.h"
 #include "heap.h"
 #include "membit.h"
@@ -16,6 +18,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 typedef struct {
     struct list_node node;
@@ -25,6 +28,8 @@ typedef struct {
 typedef struct {
     uint32_t hits;
 } PrefixIterArg;
+
+static LTTIT_DemoResult g_last_demo_result;
 
 static DemoNode *DemoNode_FromList(struct list_node *node)
 {
@@ -39,6 +44,67 @@ static int PrefixIterCount(const char *key, void *value, void *arg)
     (void)value;
     iter_arg->hits++;
     return 0;
+}
+
+static void LTTIT_Demo_RunFs(LTTIT_DemoResult *result)
+{
+    struct superblock sb;
+    struct inode *dir_ino;
+    struct inode *file_ino;
+    struct dirent entries[8];
+    char read_buf[32];
+    const char payload[] = "hello fs";
+    int nread;
+    int read_len;
+
+    result->fs_passed = 0U;
+    result->fs_entries = 0U;
+
+    fs_port_init();
+    if (fs_port_mount(&sb) != 0) {
+        return;
+    }
+
+    if (fs_mkdir("/dir1", &dir_ino) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+    if (dir_ino != NULL) {
+        fs_close(dir_ino);
+    }
+
+    if (fs_open("/dir1/test.txt", O_CREAT | O_RDWR, &file_ino) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+    if (fs_write(file_ino, 0U, payload, (uint32_t)(sizeof(payload) - 1U)) < 0) {
+        fs_close(file_ino);
+        fs_port_deinit(&sb);
+        return;
+    }
+    fs_close(file_ino);
+
+    if (fs_open("/dir1/test.txt", O_RDONLY, &file_ino) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+    memset(read_buf, 0, sizeof(read_buf));
+    read_len = fs_read(file_ino, 0U, read_buf, sizeof(read_buf) - 1U);
+    fs_close(file_ino);
+
+    if (fs_readdir("/dir1", entries, 8, &nread) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+
+    result->fs_entries = (uint32_t)nread;
+    result->fs_passed = (uint8_t)(
+        (read_len == (int)(sizeof(payload) - 1U)) &&
+        (strcmp(read_buf, payload) == 0) &&
+        (nread == 1) &&
+        (strcmp(entries[0].name, "test.txt") == 0));
+
+    fs_port_deinit(&sb);
 }
 
 static void LTTIT_Demo_RunMg(LTTIT_DemoResult *result)
@@ -200,9 +266,11 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
     result->mg_pool_passed = 0U;
     result->mg_bump_passed = 0U;
     result->mg_passed = 0U;
+    result->fs_passed = 0U;
     result->mg_heap_before = 0U;
     result->mg_heap_after = 0U;
     result->mg_bump_used = 0U;
+    result->fs_entries = 0U;
 
     list_node_init(&queue_head);
     list_node_init(&stack_head);
@@ -322,6 +390,7 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
     trie_destroy(trie_root);
 
     LTTIT_Demo_RunMg(result);
+    LTTIT_Demo_RunFs(result);
 
     result->passed = (uint8_t)(
         (result->queue_passed != 0U) &&
@@ -331,5 +400,13 @@ void LTTIT_Demo_Run(LTTIT_DemoResult *result)
         (result->rbtree_passed != 0U) &&
         (result->radix_passed != 0U) &&
         (result->pttree_passed != 0U) &&
-        (result->mg_passed != 0U));
+        (result->mg_passed != 0U) &&
+        (result->fs_passed != 0U));
+
+    g_last_demo_result = *result;
+}
+
+const LTTIT_DemoResult *LTTIT_Demo_GetLastResult(void)
+{
+    return &g_last_demo_result;
 }
