@@ -1,0 +1,335 @@
+#include "lttit_demo.h"
+
+#include "hashmap.h"
+#include "link_list.h"
+#include "heap.h"
+#include "membit.h"
+#include "memalloc.h"
+#include "mempool.h"
+#include "mg_alloc.h"
+#include "prefix.h"
+#include "pttree.h"
+#include "queue.h"
+#include "radix.h"
+#include "rbtree.h"
+#include "stack.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    struct list_node node;
+    uint32_t value;
+} DemoNode;
+
+typedef struct {
+    uint32_t hits;
+} PrefixIterArg;
+
+static DemoNode *DemoNode_FromList(struct list_node *node)
+{
+    return (DemoNode *)((char *)node - offsetof(DemoNode, node));
+}
+
+static int PrefixIterCount(const char *key, void *value, void *arg)
+{
+    PrefixIterArg *iter_arg = (PrefixIterArg *)arg;
+
+    (void)key;
+    (void)value;
+    iter_arg->hits++;
+    return 0;
+}
+
+static void LTTIT_Demo_RunMg(LTTIT_DemoResult *result)
+{
+    struct heap_stats heap_before;
+    struct heap_stats heap_after;
+    membit_pool_t membit_pool;
+    void *bit_a;
+    void *bit_b;
+    void *bit_c;
+    void *bit_d;
+    void *bit_e;
+    pool_head_handle mem_pool;
+    void *pool_a;
+    void *pool_b;
+    void *pool_c;
+    void *pool_d;
+    void *mem_a;
+    void *mem_b;
+    void *mem_c;
+    mg_region_handle pool_region;
+    mg_region_handle bump_region;
+    void *region_a;
+    void *region_b;
+    void *region_c;
+    void *bump_a;
+    void *bump_b;
+    void *bump_c;
+
+    heap_before = heap_get_stats();
+    result->mg_heap_before = (uint32_t)heap_before.remain_size;
+    result->mg_heap_after = 0U;
+    result->mg_bump_used = 0U;
+    result->membit_passed = 0U;
+    result->mempool_passed = 0U;
+    result->memalloc_passed = 0U;
+    result->mg_pool_passed = 0U;
+    result->mg_bump_passed = 0U;
+    result->mg_passed = 0U;
+
+    membit_pool = membit_create(16U, 4U);
+    bit_a = membit_alloc(membit_pool);
+    bit_b = membit_alloc(membit_pool);
+    bit_c = membit_alloc(membit_pool);
+    bit_d = membit_alloc(membit_pool);
+    bit_e = membit_alloc(membit_pool);
+    membit_free(membit_pool, bit_b);
+    bit_e = membit_alloc(membit_pool);
+    result->membit_passed = (uint8_t)(
+        (membit_pool != NULL) &&
+        (bit_a != NULL) &&
+        (bit_b != NULL) &&
+        (bit_c != NULL) &&
+        (bit_d != NULL) &&
+        (bit_e == bit_b));
+    membit_destroy(membit_pool);
+
+    mem_pool = mem_pool_create(24U, 3U);
+    pool_a = mem_pool_alloc(mem_pool);
+    pool_b = mem_pool_alloc(mem_pool);
+    pool_c = mem_pool_alloc(mem_pool);
+    pool_d = mem_pool_alloc(mem_pool);
+    mem_pool_free(mem_pool, pool_b);
+    pool_d = mem_pool_alloc(mem_pool);
+    result->mempool_passed = (uint8_t)(
+        (mem_pool != NULL) &&
+        (pool_a != NULL) &&
+        (pool_b != NULL) &&
+        (pool_c != NULL) &&
+        (pool_d == pool_b));
+    mem_pool_delete(mem_pool);
+
+    mem_a = mem_malloc(64U);
+    mem_b = mem_malloc(128U);
+    mem_free(mem_a);
+    mem_free(mem_b);
+    mem_c = mem_malloc(96U);
+    result->memalloc_passed = (uint8_t)(
+        (mem_a != NULL) &&
+        (mem_b != NULL) &&
+        (mem_c != NULL));
+    mem_free(mem_c);
+
+    pool_region = mg_region_create_pool(8U);
+    region_a = mg_region_alloc(pool_region, 20U);
+    region_b = mg_region_alloc(pool_region, 70U);
+    mg_region_reset(pool_region);
+    region_c = mg_region_alloc(pool_region, 20U);
+    result->mg_pool_passed = (uint8_t)(
+        (pool_region != NULL) &&
+        (region_a != NULL) &&
+        (region_b != NULL) &&
+        (region_c != NULL));
+    mg_region_destroy(pool_region);
+
+    bump_region = mg_region_create_bump(32U);
+    bump_a = mg_region_alloc(bump_region, 12U);
+    bump_b = mg_region_alloc(bump_region, 20U);
+    bump_c = mg_region_alloc(bump_region, 4U);
+    result->mg_bump_used = (uint32_t)((bump_a != NULL) + (bump_b != NULL) + (bump_c != NULL));
+    result->mg_bump_passed = (uint8_t)(
+        (bump_region != NULL) &&
+        (bump_a != NULL) &&
+        (bump_b != NULL) &&
+        (bump_c == NULL));
+    mg_region_reset(bump_region);
+    bump_c = mg_region_alloc(bump_region, 32U);
+    result->mg_bump_passed = (uint8_t)(result->mg_bump_passed != 0U && (bump_c != NULL));
+    mg_region_destroy(bump_region);
+
+    heap_after = heap_get_stats();
+    result->mg_heap_after = (uint32_t)heap_after.remain_size;
+    result->mg_passed = (uint8_t)(
+        (result->membit_passed != 0U) &&
+        (result->mempool_passed != 0U) &&
+        (result->memalloc_passed != 0U) &&
+        (result->mg_pool_passed != 0U) &&
+        (result->mg_bump_passed != 0U) &&
+        (result->mg_heap_before == result->mg_heap_after));
+}
+
+void LTTIT_Demo_Run(LTTIT_DemoResult *result)
+{
+    struct list_node queue_head;
+    struct list_node stack_head;
+    DemoNode nodes[3];
+    struct list_node *item;
+    struct hashmap map;
+    struct prefix_map prefix_map;
+    PrefixIterArg prefix_iter = {0};
+    struct rb_root rb_root;
+    struct rb_node rb_nodes[3];
+    struct rb_node *rb_item;
+    struct radix_tree_root radix_root;
+    struct trie_node *trie_root;
+    struct route_entry *route;
+
+    nodes[0].value = 1U;
+    nodes[1].value = 2U;
+    nodes[2].value = 3U;
+
+    result->passed = 0U;
+    result->queue_passed = 0U;
+    result->stack_passed = 0U;
+    result->hashmap_passed = 0U;
+    result->prefix_passed = 0U;
+    result->rbtree_passed = 0U;
+    result->radix_passed = 0U;
+    result->pttree_passed = 0U;
+    result->queue_sum = 0U;
+    result->stack_sum = 0U;
+    result->prefix_hits = 0U;
+    result->rbtree_sum = 0U;
+    result->radix_value = 0U;
+    result->pttree_value = 0U;
+    result->membit_passed = 0U;
+    result->mempool_passed = 0U;
+    result->memalloc_passed = 0U;
+    result->mg_pool_passed = 0U;
+    result->mg_bump_passed = 0U;
+    result->mg_passed = 0U;
+    result->mg_heap_before = 0U;
+    result->mg_heap_after = 0U;
+    result->mg_bump_used = 0U;
+
+    list_node_init(&queue_head);
+    list_node_init(&stack_head);
+    list_node_init(&nodes[0].node);
+    list_node_init(&nodes[1].node);
+    list_node_init(&nodes[2].node);
+
+    queue_enqueue(&queue_head, &nodes[0].node);
+    queue_enqueue(&queue_head, &nodes[1].node);
+    queue_enqueue(&queue_head, &nodes[2].node);
+
+    item = queue_dequeue(&queue_head);
+    if (item != NULL) {
+        result->queue_sum += DemoNode_FromList(item)->value;
+    }
+    item = queue_dequeue(&queue_head);
+    if (item != NULL) {
+        result->queue_sum += DemoNode_FromList(item)->value;
+    }
+    item = queue_dequeue(&queue_head);
+    if (item != NULL) {
+        result->queue_sum += DemoNode_FromList(item)->value;
+    }
+    result->queue_passed = (uint8_t)(result->queue_sum == 6U);
+
+    list_node_init(&nodes[0].node);
+    list_node_init(&nodes[1].node);
+    list_node_init(&nodes[2].node);
+
+    stack_push(&stack_head, &nodes[0].node);
+    stack_push(&stack_head, &nodes[1].node);
+    stack_push(&stack_head, &nodes[2].node);
+
+    item = stack_pop(&stack_head);
+    if (item != NULL) {
+        result->stack_sum += DemoNode_FromList(item)->value;
+    }
+    item = stack_pop(&stack_head);
+    if (item != NULL) {
+        result->stack_sum += DemoNode_FromList(item)->value;
+    }
+    item = stack_pop(&stack_head);
+    if (item != NULL) {
+        result->stack_sum += DemoNode_FromList(item)->value;
+    }
+    result->stack_passed = (uint8_t)(result->stack_sum == 6U);
+
+    hashmap_init(&map, 8U, HASHMAP_KEY_STRING);
+    hashmap_put(&map, (void *)"alpha", (void *)(uintptr_t)11U);
+    hashmap_put(&map, (void *)"beta", (void *)(uintptr_t)22U);
+    result->hashmap_passed = (uint8_t)(
+        ((uint32_t)(uintptr_t)hashmap_get(&map, (void *)"alpha") == 11U) &&
+        ((uint32_t)(uintptr_t)hashmap_get(&map, (void *)"beta") == 22U) &&
+        (hashmap_contains(&map, (void *)"alpha") != 0) &&
+        (hashmap_remove(&map, (void *)"alpha") != 0) &&
+        (hashmap_contains(&map, (void *)"alpha") == 0));
+    hashmap_destroy(&map);
+
+    prefix_map_init(&prefix_map);
+    prefix_map_set(&prefix_map, "abc", (void *)(uintptr_t)1U);
+    prefix_map_set(&prefix_map, "abd", (void *)(uintptr_t)2U);
+    prefix_map_set(&prefix_map, "xyz", (void *)(uintptr_t)3U);
+    prefix_map_iter_prefix(&prefix_map, "ab", PrefixIterCount, &prefix_iter);
+    result->prefix_hits = prefix_iter.hits;
+    result->prefix_passed = (uint8_t)(
+        ((uint32_t)(uintptr_t)prefix_map_get(&prefix_map, "abd") == 2U) &&
+        (result->prefix_hits == 2U) &&
+        (prefix_map_del(&prefix_map, "abc") != 0) &&
+        (prefix_map_get(&prefix_map, "abc") == NULL));
+    prefix_map_clear(&prefix_map);
+
+    rb_root_init(&rb_root);
+    rb_node_init(&rb_nodes[0]);
+    rb_node_init(&rb_nodes[1]);
+    rb_node_init(&rb_nodes[2]);
+    rb_nodes[0].value = 10U;
+    rb_nodes[1].value = 5U;
+    rb_nodes[2].value = 20U;
+    rb_insert_node(&rb_root, &rb_nodes[0]);
+    rb_insert_node(&rb_root, &rb_nodes[1]);
+    rb_insert_node(&rb_root, &rb_nodes[2]);
+    rb_item = rb_first(&rb_root);
+    while (rb_item != NULL) {
+        result->rbtree_sum += rb_item->value;
+        rb_item = rb_next(rb_item);
+    }
+    result->rbtree_passed = (uint8_t)(
+        (rb_root.count == 3U) &&
+        (rb_first(&rb_root)->value == 5U) &&
+        (rb_last(&rb_root)->value == 20U) &&
+        (rb_first_greater(&rb_root, 9U)->value == 10U) &&
+        (result->rbtree_sum == 35U));
+
+    radix_tree_init(&radix_root);
+    radix_tree_insert(&radix_root, 1U, (void *)(uintptr_t)101U);
+    radix_tree_insert(&radix_root, 33U, (void *)(uintptr_t)202U);
+    result->radix_value = (uint32_t)(uintptr_t)radix_tree_lookup(&radix_root, 33U);
+    result->radix_passed = (uint8_t)(
+        (result->radix_value == 202U) &&
+        ((uint32_t)(uintptr_t)radix_tree_lookup_upper_bound(&radix_root, 2U) == 202U) &&
+        ((uint32_t)(uintptr_t)radix_tree_delete(&radix_root, 1U) == 101U) &&
+        (radix_tree_lookup(&radix_root, 1U) == NULL));
+
+    trie_root = trie_create();
+    trie_insert(trie_root, 0xC0A80000U, 0xFFFF0000U, (void *)(uintptr_t)1U);
+    trie_insert(trie_root, 0xC0A80100U, 0xFFFFFF00U, (void *)(uintptr_t)2U);
+    route = trie_lookup(trie_root, 0xC0A80163U);
+    if (route != NULL) {
+        result->pttree_value = (uint32_t)(uintptr_t)route->next_hop;
+    }
+    result->pttree_passed = (uint8_t)(
+        (route != NULL) &&
+        (result->pttree_value == 2U) &&
+        ((uint32_t)(uintptr_t)trie_lookup(trie_root, 0xC0A80201U)->next_hop == 1U) &&
+        (trie_delete(trie_root, 0xC0A80100U, 0xFFFFFF00U) == 0) &&
+        ((uint32_t)(uintptr_t)trie_lookup(trie_root, 0xC0A80163U)->next_hop == 1U));
+    trie_destroy(trie_root);
+
+    LTTIT_Demo_RunMg(result);
+
+    result->passed = (uint8_t)(
+        (result->queue_passed != 0U) &&
+        (result->stack_passed != 0U) &&
+        (result->hashmap_passed != 0U) &&
+        (result->prefix_passed != 0U) &&
+        (result->rbtree_passed != 0U) &&
+        (result->radix_passed != 0U) &&
+        (result->pttree_passed != 0U) &&
+        (result->mg_passed != 0U));
+}

@@ -1,0 +1,5 @@
+r
+loadfile MY_LTTIT\MY_LTTIT.hex
+r
+g
+qc
