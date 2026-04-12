@@ -16,6 +16,11 @@ static char shell_path[64];
 static int line_pos;
 static int prompt_shown;
 
+static int shell_is_delim(char c)
+{
+    return (c == ' ') || (c == '\t') || (c == '\r') || (c == '\n');
+}
+
 static void make_abs_path(char *out, const char *in)
 {
     if ((in == NULL) || (in[0] == '\0')) {
@@ -311,7 +316,7 @@ int shell_parse(char *line, char **argv, int max)
 
     argc = 0;
     while ((*line != '\0') && (argc < max)) {
-        while (*line == ' ') {
+        while (shell_is_delim(*line)) {
             line++;
         }
         if (*line == '\0') {
@@ -319,7 +324,7 @@ int shell_parse(char *line, char **argv, int max)
         }
 
         argv[argc++] = line;
-        while ((*line != '\0') && (*line != ' ')) {
+        while ((*line != '\0') && !shell_is_delim(*line)) {
             line++;
         }
         if (*line != '\0') {
@@ -334,6 +339,10 @@ void shell_exec(int argc, char **argv)
 {
     int index;
 
+    if ((argc <= 0) || (argv == NULL) || (argv[0] == NULL) || (argv[0][0] == '\0')) {
+        return;
+    }
+
     for (index = 0; cmd_table[index].name != NULL; index++) {
         if (strcmp(argv[0], cmd_table[index].name) == 0) {
             cmd_table[index].func(argc, argv);
@@ -341,7 +350,9 @@ void shell_exec(int argc, char **argv)
         }
     }
 
-    comm_write("unknown command\r\n", 17);
+    comm_write("unknown command: ", 17);
+    comm_write(argv[0], (int)strlen(argv[0]));
+    comm_write("\r\n", 2);
 }
 
 void shell_main(void)
