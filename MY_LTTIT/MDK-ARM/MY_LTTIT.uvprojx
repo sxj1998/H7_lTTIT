@@ -569,6 +569,11 @@
               <FileType>1</FileType>
               <FilePath>../lib/source/rbtree.c</FilePath>
             </File>
+            <File>
+              <FileName>ringbuffer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../lib/source/ringbuffer.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -1333,6 +1338,11 @@
               <FileName>rbtree.c</FileName>
               <FileType>1</FileType>
               <FilePath>../lib/source/rbtree.c</FilePath>
+            </File>
+            <File>
+              <FileName>ringbuffer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../lib/source/ringbuffer.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -2099,6 +2109,11 @@
               <FileType>1</FileType>
               <FilePath>../lib/source/rbtree.c</FilePath>
             </File>
+            <File>
+              <FileName>ringbuffer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../lib/source/ringbuffer.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2863,6 +2878,11 @@
               <FileName>rbtree.c</FileName>
               <FileType>1</FileType>
               <FilePath>../lib/source/rbtree.c</FilePath>
+            </File>
+            <File>
+              <FileName>ringbuffer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../lib/source/ringbuffer.c</FilePath>
             </File>
           </Files>
         </Group>
