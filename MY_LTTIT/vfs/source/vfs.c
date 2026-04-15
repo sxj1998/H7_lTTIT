@@ -3,9 +3,20 @@
 #include "heap.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
+#define VFS_FD_MAX 8
+
 struct vfs g_vfs;
+
+struct vfs_fd_entry {
+    uint8_t used;
+    struct vnode *node;
+    void *handle;
+};
+
+static struct vfs_fd_entry g_vfs_fds[VFS_FD_MAX];
 
 static char *vfs_strdup(const char *src)
 {
@@ -42,6 +53,118 @@ static const char *normalize_path(const char *path)
     return path;
 }
 
+static int path_is_prefix_match(const char *key, const char *path)
+{
+    size_t key_len;
+
+    if ((key == NULL) || (path == NULL)) {
+        return 0;
+    }
+
+    key_len = strlen(key);
+    if (key_len == 0U) {
+        return 1;
+    }
+    if (strncmp(key, path, key_len) != 0) {
+        return 0;
+    }
+    if ((path[key_len] != '\0') && (path[key_len] != '/')) {
+        return 0;
+    }
+    return 1;
+}
+
+struct resolve_ctx {
+    const char *path;
+    const char *best_key;
+    struct vnode *best_node;
+};
+
+static int resolve_cb(const char *key, void *value, void *arg)
+{
+    struct resolve_ctx *ctx;
+
+    ctx = (struct resolve_ctx *)arg;
+    if (!path_is_prefix_match(key, ctx->path)) {
+        return 0;
+    }
+
+    if ((ctx->best_key == NULL) || (strlen(key) > strlen(ctx->best_key))) {
+        ctx->best_key = key;
+        ctx->best_node = (struct vnode *)value;
+    }
+    return 0;
+}
+
+static struct vnode *vfs_resolve_node(const char *path, const char **subpath_out)
+{
+    const char *p;
+    struct resolve_ctx ctx;
+
+    p = normalize_path(path);
+    if (p == NULL) {
+        return NULL;
+    }
+
+    ctx.path = p;
+    ctx.best_key = NULL;
+    ctx.best_node = NULL;
+    prefix_map_iter(&g_vfs.tree, resolve_cb, &ctx);
+    if (ctx.best_node == NULL) {
+        return NULL;
+    }
+
+    if (subpath_out != NULL) {
+        size_t key_len;
+
+        key_len = strlen(ctx.best_key);
+        if (p[key_len] == '\0') {
+            *subpath_out = "/";
+        } else {
+            *subpath_out = p + key_len;
+        }
+    }
+
+    return ctx.best_node;
+}
+
+static int vfs_fd_alloc(struct vnode *node, void *handle)
+{
+    int i;
+
+    for (i = 0; i < VFS_FD_MAX; i++) {
+        if (g_vfs_fds[i].used == 0U) {
+            g_vfs_fds[i].used = 1U;
+            g_vfs_fds[i].node = node;
+            g_vfs_fds[i].handle = handle;
+            return i;
+        }
+    }
+    return -1;
+}
+
+static struct vfs_fd_entry *vfs_fd_get(int fd)
+{
+    if ((fd < 0) || (fd >= VFS_FD_MAX)) {
+        return NULL;
+    }
+    if (g_vfs_fds[fd].used == 0U) {
+        return NULL;
+    }
+    return &g_vfs_fds[fd];
+}
+
+static void vfs_fd_release(int fd)
+{
+    if ((fd < 0) || (fd >= VFS_FD_MAX)) {
+        return;
+    }
+
+    g_vfs_fds[fd].used = 0U;
+    g_vfs_fds[fd].node = NULL;
+    g_vfs_fds[fd].handle = NULL;
+}
+
 struct vnode *vnode_create(void)
 {
     struct vnode *n;
@@ -51,6 +174,7 @@ struct vnode *vnode_create(void)
         return NULL;
     }
     n->ops = NULL;
+    n->self = NULL;
     n->owner_name = NULL;
     n->remote_path = NULL;
     return n;
@@ -60,6 +184,13 @@ void vnode_set_ops(struct vnode *n, struct vfs_ops *ops)
 {
     if (n != NULL) {
         n->ops = ops;
+    }
+}
+
+void vnode_set_self(struct vnode *n, void *self)
+{
+    if (n != NULL) {
+        n->self = self;
     }
 }
 
@@ -78,18 +209,13 @@ void vnode_set_remote(struct vnode *n, const char *owner_name, const char *remot
 void vfs_init(const char *local_name)
 {
     prefix_map_init(&g_vfs.tree);
+    memset(g_vfs_fds, 0, sizeof(g_vfs_fds));
     g_vfs.local_name = vfs_strdup(local_name);
 }
 
 struct vnode *vfs_walk(const char *path)
 {
-    const char *p;
-
-    p = normalize_path(path);
-    if (p == NULL) {
-        return NULL;
-    }
-    return prefix_map_get(&g_vfs.tree, p);
+    return vfs_resolve_node(path, NULL);
 }
 
 struct vnode *vfs_mkdirs(const char *path)
@@ -116,6 +242,85 @@ struct vnode *vfs_mkdirs(const char *path)
         return NULL;
     }
     return n;
+}
+
+int vfs_open(const char *path, int flags)
+{
+    const char *subpath;
+    struct vnode *node;
+    void *handle;
+    int fd;
+
+    node = vfs_resolve_node(path, &subpath);
+    if ((node == NULL) || (node->ops == NULL) || (node->ops->open == NULL)) {
+        return -1;
+    }
+
+    handle = NULL;
+    if (node->ops->open(node->self, subpath, flags, &handle) != 0) {
+        return -1;
+    }
+
+    fd = vfs_fd_alloc(node, handle);
+    if (fd < 0) {
+        if (node->ops->close != NULL) {
+            (void)node->ops->close(node->self, handle);
+        }
+        return -1;
+    }
+    return fd;
+}
+
+int vfs_read(int fd, void *buf, int len)
+{
+    struct vfs_fd_entry *entry;
+
+    entry = vfs_fd_get(fd);
+    if ((entry == NULL) || (entry->node == NULL) || (entry->node->ops == NULL) ||
+        (entry->node->ops->read == NULL)) {
+        return -1;
+    }
+    return entry->node->ops->read(entry->node->self, entry->handle, buf, len);
+}
+
+int vfs_write(int fd, const void *buf, int len)
+{
+    struct vfs_fd_entry *entry;
+
+    entry = vfs_fd_get(fd);
+    if ((entry == NULL) || (entry->node == NULL) || (entry->node->ops == NULL) ||
+        (entry->node->ops->write == NULL)) {
+        return -1;
+    }
+    return entry->node->ops->write(entry->node->self, entry->handle, buf, len);
+}
+
+int vfs_ctl(int fd, int cmd, void *arg)
+{
+    struct vfs_fd_entry *entry;
+
+    entry = vfs_fd_get(fd);
+    if ((entry == NULL) || (entry->node == NULL) || (entry->node->ops == NULL) ||
+        (entry->node->ops->ctl == NULL)) {
+        return -1;
+    }
+    return entry->node->ops->ctl(entry->node->self, entry->handle, cmd, arg);
+}
+
+int vfs_close(int fd)
+{
+    struct vfs_fd_entry *entry;
+    int ret;
+
+    entry = vfs_fd_get(fd);
+    if ((entry == NULL) || (entry->node == NULL) || (entry->node->ops == NULL) ||
+        (entry->node->ops->close == NULL)) {
+        return -1;
+    }
+
+    ret = entry->node->ops->close(entry->node->self, entry->handle);
+    vfs_fd_release(fd);
+    return ret;
 }
 
 static int dump_cb(const char *key, void *value, void *arg)

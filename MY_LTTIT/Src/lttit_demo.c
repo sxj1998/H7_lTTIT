@@ -111,20 +111,58 @@ static void LTTIT_Demo_RunFs(LTTIT_DemoResult *result)
 
 static void LTTIT_Demo_RunVfs(LTTIT_DemoResult *result)
 {
+    struct superblock sb;
     struct vnode *fs_node;
+    struct vnode *fs_child_node;
     struct vnode *uart_node;
+    const char payload[] = "hello vfs";
+    char read_buf[32];
     char dump_buf[128];
     struct vfs_dump_ctx dump_ctx;
+    int fd;
+    int read_len;
     int dump_len;
 
     result->vfs_passed = 0U;
     result->vfs_entries = 0U;
 
     memset(dump_buf, 0, sizeof(dump_buf));
+    memset(read_buf, 0, sizeof(read_buf));
+    fs_port_init();
+    if (fs_port_mount(&sb) != 0) {
+        return;
+    }
     vfs_port_init();
 
     fs_node = vfs_walk("/fs");
+    fs_child_node = vfs_walk("/fs/demo/vfs.txt");
     uart_node = vfs_walk("/dev/uart1");
+
+    fd = vfs_open("/fs/demo/vfs.txt", O_CREAT | O_RDWR);
+    if (fd < 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+    if (vfs_write(fd, payload, (int)(sizeof(payload) - 1U)) != (int)(sizeof(payload) - 1U)) {
+        vfs_close(fd);
+        fs_port_deinit(&sb);
+        return;
+    }
+    if (vfs_close(fd) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+
+    fd = vfs_open("/fs/demo/vfs.txt", O_RDONLY);
+    if (fd < 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
+    read_len = vfs_read(fd, read_buf, (int)(sizeof(read_buf) - 1U));
+    if (vfs_close(fd) != 0) {
+        fs_port_deinit(&sb);
+        return;
+    }
 
     dump_ctx.buf = dump_buf;
     dump_ctx.len = (int)sizeof(dump_buf);
@@ -142,8 +180,13 @@ static void LTTIT_Demo_RunVfs(LTTIT_DemoResult *result)
 
     result->vfs_passed = (uint8_t)(
         (fs_node != NULL) &&
+        (fs_child_node == fs_node) &&
         (uart_node != NULL) &&
+        (read_len == (int)(sizeof(payload) - 1U)) &&
+        (strcmp(read_buf, payload) == 0) &&
         (result->vfs_entries == 2U));
+
+    fs_port_deinit(&sb);
 }
 
 static void LTTIT_Demo_RunMg(LTTIT_DemoResult *result)
