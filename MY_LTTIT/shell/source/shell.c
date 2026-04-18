@@ -5,6 +5,7 @@
 #include "heap.h"
 #include "lttit_demo.h"
 #include "vfs.h"
+#include "vim.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,23 @@ static char cwd[64];
 static char shell_path[64];
 static int line_pos;
 static int prompt_shown;
+
+static void shell_write_text(const char *buf, int len)
+{
+    int i;
+
+    if ((buf == NULL) || (len <= 0)) {
+        return;
+    }
+
+    for (i = 0; i < len; i++) {
+        if (buf[i] == '\n') {
+            comm_write("\r\n", 2);
+        } else {
+            comm_putc(buf[i]);
+        }
+    }
+}
 
 static int shell_is_delim(char c)
 {
@@ -46,7 +64,7 @@ static int cmd_help(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    comm_write("commands: help mem demo ls cat touch mkdir cd vfs\r\n", 51);
+    comm_write("commands: help mem demo ls cat touch mkdir cd vfs vim\r\n", 55);
     return 0;
 }
 
@@ -188,8 +206,10 @@ static int cmd_cat(int argc, char **argv)
     }
 
     buf[len] = '\0';
-    comm_write(buf, len);
-    comm_write("\r\n", 2);
+    shell_write_text(buf, len);
+    if ((len == 0) || (buf[len - 1] != '\n')) {
+        comm_write("\r\n", 2);
+    }
     return 0;
 }
 
@@ -254,6 +274,18 @@ static int cmd_vfs(int argc, char **argv)
     return 0;
 }
 
+static int cmd_vim(int argc, char **argv)
+{
+    if (argc < 2) {
+        comm_write("usage: vim <path>\r\n", 19);
+        return -1;
+    }
+
+    make_abs_path(shell_path, argv[1]);
+    vim_main(shell_path);
+    return 0;
+}
+
 struct cmd_entry {
     const char *name;
     int (*func)(int argc, char **argv);
@@ -269,8 +301,314 @@ static const struct cmd_entry cmd_table[] = {
     {"mkdir", cmd_mkdir},
     {"cd", cmd_cd},
     {"vfs", cmd_vfs},
+    {"vim", cmd_vim},
     {NULL, NULL}
 };
+
+static int shell_common_prefix_len(const char *a, const char *b)
+{
+    int len;
+
+    len = 0;
+    while ((a[len] != '\0') && (b[len] != '\0') && (a[len] == b[len])) {
+        len++;
+    }
+    return len;
+}
+
+static void shell_redraw_line(void)
+{
+    comm_write("\r", 1);
+    comm_write("\x1b[2K", 4);
+    comm_write(SHELL_PROMPT, (int)strlen(SHELL_PROMPT));
+    if (line_pos > 0) {
+        comm_write(linebuf, line_pos);
+    }
+}
+
+static void shell_set_line(const char *text)
+{
+    size_t len;
+
+    if (text == NULL) {
+        line_pos = 0;
+        linebuf[0] = '\0';
+        shell_redraw_line();
+        return;
+    }
+
+    len = strlen(text);
+    if (len >= sizeof(linebuf)) {
+        len = sizeof(linebuf) - 1U;
+    }
+
+    memcpy(linebuf, text, len);
+    linebuf[len] = '\0';
+    line_pos = (int)len;
+    shell_redraw_line();
+}
+
+static void shell_list_candidates(const char *const *items, int count)
+{
+    int i;
+
+    if ((items == NULL) || (count <= 0)) {
+        return;
+    }
+
+    comm_write("\r\n", 2);
+    for (i = 0; i < count; i++) {
+        comm_write(items[i], (int)strlen(items[i]));
+        comm_write("\r\n", 2);
+    }
+    shell_redraw_line();
+}
+
+static int shell_complete_command(void)
+{
+    const char *matches[16];
+    const char *first;
+    int prefix_len;
+    int match_count;
+    int i;
+    int input_len;
+    char completed[SHELL_MAX_LINE];
+
+    input_len = line_pos;
+    match_count = 0;
+    first = NULL;
+    prefix_len = 0;
+
+    for (i = 0; cmd_table[i].name != NULL; i++) {
+        if (strncmp(cmd_table[i].name, linebuf, (size_t)input_len) == 0) {
+            if (match_count < (int)(sizeof(matches) / sizeof(matches[0]))) {
+                matches[match_count] = cmd_table[i].name;
+            }
+            if (match_count == 0) {
+                first = cmd_table[i].name;
+                prefix_len = (int)strlen(first);
+            } else {
+                prefix_len = shell_common_prefix_len(first, cmd_table[i].name);
+            }
+            match_count++;
+        }
+    }
+
+    if (match_count <= 0) {
+        return 0;
+    }
+
+    if ((match_count == 1) && (first != NULL)) {
+        int len;
+
+        len = snprintf(completed, sizeof(completed), "%s ", first);
+        if ((len > 0) && (len < (int)sizeof(completed))) {
+            shell_set_line(completed);
+        }
+        return 1;
+    }
+
+    if ((first != NULL) && (prefix_len > input_len)) {
+        memcpy(completed, first, (size_t)prefix_len);
+        completed[prefix_len] = '\0';
+        shell_set_line(completed);
+        return 1;
+    }
+
+    shell_list_candidates(matches, match_count);
+    return 1;
+}
+
+static int shell_complete_path(void)
+{
+    char token[64];
+    char dir_input[64];
+    char dir_display[64];
+    char prefix[NAME_MAX];
+    char dir_path[64];
+    char rebuilt[SHELL_MAX_LINE];
+    char candidate_buf[16][NAME_MAX + 2];
+    char candidate_name_buf[16][NAME_MAX];
+    uint8_t candidate_types[16];
+    const char *matches[16];
+    struct dirent entries[16];
+    const char *slash;
+    const char *token_start;
+    char *last_space;
+    int token_offset;
+    int token_len;
+    int nread;
+    int i;
+    int match_count;
+    int prefix_len;
+    int token_prefix_len;
+
+    last_space = strrchr(linebuf, ' ');
+    token_start = (last_space == NULL) ? linebuf : (last_space + 1);
+    token_offset = (int)(token_start - linebuf);
+    token_len = line_pos - token_offset;
+    if (token_len <= 0) {
+        return 0;
+    }
+    if (token_len >= (int)sizeof(token)) {
+        return 0;
+    }
+
+    memcpy(token, token_start, (size_t)token_len);
+    token[token_len] = '\0';
+
+    slash = strrchr(token, '/');
+    if (slash != NULL) {
+        size_t dir_len;
+        size_t prefix_copy_len;
+
+        dir_len = (size_t)(slash - token);
+        if (dir_len >= sizeof(dir_input)) {
+            return 0;
+        }
+        memcpy(dir_input, token, dir_len);
+        dir_input[dir_len] = '\0';
+
+        prefix_copy_len = strlen(slash + 1);
+        if (prefix_copy_len >= sizeof(prefix)) {
+            prefix_copy_len = sizeof(prefix) - 1U;
+        }
+        memcpy(prefix, slash + 1, prefix_copy_len);
+        prefix[prefix_copy_len] = '\0';
+    } else {
+        dir_input[0] = '\0';
+        strncpy(prefix, token, sizeof(prefix) - 1U);
+        prefix[sizeof(prefix) - 1U] = '\0';
+    }
+
+    if (slash == token) {
+        strcpy(dir_path, "/");
+        strcpy(dir_display, "/");
+    } else {
+        make_abs_path(dir_path, dir_input);
+        strncpy(dir_display, dir_input, sizeof(dir_display) - 1U);
+        dir_display[sizeof(dir_display) - 1U] = '\0';
+    }
+
+    if (fs_readdir(dir_path, entries, (int)(sizeof(entries) / sizeof(entries[0])), &nread) != 0) {
+        return 0;
+    }
+
+    match_count = 0;
+    prefix_len = 0;
+    token_prefix_len = (int)strlen(prefix);
+
+    for (i = 0; i < nread; i++) {
+        if (strncmp(entries[i].name, prefix, (size_t)token_prefix_len) == 0) {
+            size_t name_len;
+            size_t raw_name_len;
+
+            name_len = strlen(entries[i].name);
+            raw_name_len = name_len;
+
+            if (raw_name_len >= sizeof(candidate_name_buf[0])) {
+                raw_name_len = sizeof(candidate_name_buf[0]) - 1U;
+            }
+            memcpy(candidate_name_buf[match_count], entries[i].name, raw_name_len);
+            candidate_name_buf[match_count][raw_name_len] = '\0';
+
+            if (name_len >= (sizeof(candidate_buf[0]) - 1U)) {
+                name_len = sizeof(candidate_buf[0]) - 2U;
+            }
+            memcpy(candidate_buf[match_count], entries[i].name, name_len);
+            if (entries[i].type == FILE_TYPE_DIR) {
+                candidate_buf[match_count][name_len++] = '/';
+            }
+            candidate_buf[match_count][name_len] = '\0';
+            matches[match_count] = candidate_buf[match_count];
+            candidate_types[match_count] = entries[i].type;
+
+            if (match_count == 0) {
+                prefix_len = (int)strlen(candidate_name_buf[match_count]);
+            } else {
+                prefix_len = shell_common_prefix_len(candidate_name_buf[0], candidate_name_buf[match_count]);
+            }
+
+            match_count++;
+            if (match_count >= (int)(sizeof(matches) / sizeof(matches[0]))) {
+                break;
+            }
+        }
+    }
+
+    if (match_count <= 0) {
+        return 0;
+    }
+
+    if (match_count == 1) {
+        int n;
+        const char *suffix;
+
+        suffix = (candidate_types[0] == FILE_TYPE_DIR) ? "/" : " ";
+
+        if (slash != NULL) {
+            n = snprintf(rebuilt, sizeof(rebuilt), "%.*s%s%s%s",
+                         token_offset,
+                         linebuf,
+                         dir_display,
+                         candidate_name_buf[0],
+                         suffix);
+        } else {
+            n = snprintf(rebuilt, sizeof(rebuilt), "%.*s%s%s",
+                         token_offset,
+                         linebuf,
+                         candidate_name_buf[0],
+                         suffix);
+        }
+        if ((n > 0) && (n < (int)sizeof(rebuilt))) {
+            shell_set_line(rebuilt);
+        }
+        return 1;
+    }
+
+    if (prefix_len > token_prefix_len) {
+        int n;
+
+        if (slash != NULL) {
+            n = snprintf(rebuilt, sizeof(rebuilt), "%.*s%s%.*s",
+                         token_offset,
+                         linebuf,
+                         dir_display,
+                         prefix_len,
+                         candidate_name_buf[0]);
+        } else {
+            n = snprintf(rebuilt, sizeof(rebuilt), "%.*s%.*s",
+                         token_offset,
+                         linebuf,
+                         prefix_len,
+                         candidate_name_buf[0]);
+        }
+
+        if ((n > 0) && (n < (int)sizeof(rebuilt))) {
+            shell_set_line(rebuilt);
+        }
+        return 1;
+    }
+
+    shell_list_candidates(matches, match_count);
+    return 1;
+}
+
+static void shell_try_complete(void)
+{
+    char *space;
+
+    if (line_pos <= 0) {
+        return;
+    }
+
+    space = strchr(linebuf, ' ');
+    if (space == NULL) {
+        (void)shell_complete_command();
+    } else {
+        (void)shell_complete_path();
+    }
+}
 
 void shell_init(void)
 {
@@ -427,6 +765,11 @@ void shell_poll(void)
             linebuf[line_pos] = '\0';
             comm_write(SHELL_BACKSPACE_SEQ, SHELL_BACKSPACE_SEQ_LEN);
         }
+        return;
+    }
+
+    if (c == '\t') {
+        shell_try_complete();
         return;
     }
 
