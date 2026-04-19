@@ -4,7 +4,7 @@
 #include <stdio.h>
 
 #define PTR_SIZE        uint32_t
-#define CONFIG_HEAP     (12U * 1024U)
+#define CONFIG_HEAP     (48U * 1024U)
 #define ALIGNMENT_BYTE  0x07U
 
 struct heap_node {

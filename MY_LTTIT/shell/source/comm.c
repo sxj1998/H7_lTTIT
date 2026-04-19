@@ -16,6 +16,11 @@ static inline int uart_rx_available(void)
     return (rt_ringbuffer_data_len(&uart_rx_rb) != 0U) ? 1 : 0;
 }
 
+static inline int uart_hw_rx_available(void)
+{
+    return ((USART1->ISR & USART_ISR_RXNE_RXFNE) != 0U) ? 1 : 0;
+}
+
 static void uart_tx_wait_ready(void)
 {
     while ((USART1->ISR & USART_ISR_TXE_TXFNF) == 0U) {
@@ -43,6 +48,14 @@ static char uart_rx_pop(void)
     return ch;
 }
 
+static char uart_hw_rx_pop(void)
+{
+    while (!uart_hw_rx_available()) {
+    }
+
+    return (char)(uint8_t)USART1->RDR;
+}
+
 static void uart_putc(void *ctx, char c)
 {
     (void)ctx;
@@ -54,10 +67,14 @@ static char uart_getc(void *ctx)
 {
     (void)ctx;
 
-    while (!uart_rx_available()) {
+    while (!uart_rx_available() && !uart_hw_rx_available()) {
     }
 
-    return uart_rx_pop();
+    if (uart_rx_available()) {
+        return uart_rx_pop();
+    }
+
+    return uart_hw_rx_pop();
 }
 
 static void uart_write(void *ctx, const char *buf, int len)
@@ -74,7 +91,7 @@ static void uart_write(void *ctx, const char *buf, int len)
 static int uart_peek(void *ctx)
 {
     (void)ctx;
-    return uart_rx_available() ? 1 : -1;
+    return (uart_rx_available() || uart_hw_rx_available()) ? 1 : -1;
 }
 
 static comm_t uart_comm = {

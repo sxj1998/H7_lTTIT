@@ -2,9 +2,13 @@
 #include "comm.h"
 #include "fs_port.h"
 #include "gpio.h"
+#include "ccbpf.h"
 #include "lttit_demo.h"
+#include "rtos_stress.h"
+#include "schedule.h"
 #include "shell.h"
 #include "spi.h"
+#include "tcpip_demo.h"
 #include "tim.h"
 #include "vfs_port.h"
 
@@ -12,12 +16,31 @@
 #include <stdio.h>
 
 static const uint32_t kUartBaudrate = 115200U;
+static LTTIT_DemoResult g_demo_result;
+static struct superblock g_fs_sb;
+static uint32_t g_screen_tick;
+static uint32_t g_last_screen_page = 0xFFFFFFFFU;
+volatile uint32_t g_screen_tick_debug;
+volatile uint32_t g_screen_page_debug;
+
+struct screen_hook_frame {
+  uint32_t tick;
+  uint32_t page;
+};
+
+static const char *kScreenLines[] = {
+  "HELLO WORLD",
+  "TEST",
+};
 
 static void MPU_Config(void);
 static void CPU_CACHE_Enable(void);
 static void USART1_Init(void);
 static void USART1_WriteChar(uint8_t ch);
-static void LED_Task(void);
+static void ShellTask(void *arg);
+static void ScreenTask(void *arg);
+static void MonitorTask(void *arg);
+static void LCD_DrawStatusLine(uint16_t y, const char *text);
 
 void SystemClock_Config(void);
 
@@ -35,8 +58,9 @@ int fputc(int ch, FILE *f)
 
 int main(void)
 {
-  LTTIT_DemoResult demo_result = {0};
-  struct superblock fs_sb = {0};
+  TaskHandle_t shell_task = NULL;
+  TaskHandle_t screen_task = NULL;
+  int stress_init_status;
 
   MPU_Config();
   CPU_CACHE_Enable();
@@ -50,16 +74,16 @@ int main(void)
   USART1_Init();
   comm_init_uart(NULL);
   shell_init();
-  LTTIT_Demo_Run(&demo_result);
+  LTTIT_Demo_Run(&g_demo_result);
   fs_port_init();
-  fs_port_mount(&fs_sb);
+  fs_port_mount(&g_fs_sb);
   vfs_port_init();
 
   LCD_InitDisplay();
   ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, 0, ST7735Ctx.Width, ST7735Ctx.Height, BLACK);
   LCD_ShowString(8, 16, ST7735Ctx.Width, 16, 16, (uint8_t *)"Hello World");
   LCD_ShowString(8, 40, ST7735Ctx.Width, 16, 16, (uint8_t *)"MY_LTTIT");
-  if (demo_result.passed != 0U)
+  if (g_demo_result.passed != 0U)
   {
     LCD_ShowString(8, 64, ST7735Ctx.Width, 16, 16, (uint8_t *)"LTTIT DEMO PASS");
   }
@@ -70,45 +94,54 @@ int main(void)
 
   printf("Hello World\r\n");
   printf("LTTIT demo: queue=%s stack=%s hashmap=%s prefix=%s rbtree=%s radix=%s pttree=%s mg=%s fs=%s vfs=%s result=%s\r\n",
-         (demo_result.queue_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.stack_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.hashmap_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.prefix_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.rbtree_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.radix_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.pttree_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.mg_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.passed != 0U) ? "PASS" : "FAIL");
+         (g_demo_result.queue_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.stack_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.hashmap_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.prefix_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.rbtree_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.radix_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.pttree_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.mg_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.passed != 0U) ? "PASS" : "FAIL");
   printf("LTTIT values: queue_sum=%lu stack_sum=%lu prefix_hits=%lu rbtree_sum=%lu radix=%lu pttree=%lu\r\n",
-         demo_result.queue_sum,
-         demo_result.stack_sum,
-         demo_result.prefix_hits,
-         demo_result.rbtree_sum,
-         demo_result.radix_value,
-         demo_result.pttree_value);
+         g_demo_result.queue_sum,
+         g_demo_result.stack_sum,
+         g_demo_result.prefix_hits,
+         g_demo_result.rbtree_sum,
+         g_demo_result.radix_value,
+         g_demo_result.pttree_value);
   printf("LTTIT mg: membit=%s mempool=%s memalloc=%s pool_region=%s bump_region=%s heap_before=%lu heap_after=%lu\r\n",
-         (demo_result.membit_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.mempool_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.memalloc_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.mg_pool_passed != 0U) ? "PASS" : "FAIL",
-         (demo_result.mg_bump_passed != 0U) ? "PASS" : "FAIL",
-         demo_result.mg_heap_before,
-         demo_result.mg_heap_after);
+         (g_demo_result.membit_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.mempool_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.memalloc_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.mg_pool_passed != 0U) ? "PASS" : "FAIL",
+         (g_demo_result.mg_bump_passed != 0U) ? "PASS" : "FAIL",
+         g_demo_result.mg_heap_before,
+         g_demo_result.mg_heap_after);
   printf("LTTIT fs: fs_passed=%s entries=%lu\r\n",
-         (demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
-         demo_result.fs_entries);
+         (g_demo_result.fs_passed != 0U) ? "PASS" : "FAIL",
+         g_demo_result.fs_entries);
   printf("LTTIT vfs: vfs_passed=%s entries=%lu\r\n",
-         (demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
-         demo_result.vfs_entries);
-  printf("Shell ready: help | mem | demo | ls | cat | touch | mkdir | cd | vfs\r\n");
+         (g_demo_result.vfs_passed != 0U) ? "PASS" : "FAIL",
+         g_demo_result.vfs_entries);
+  printf("Shell ready: help | mem | demo | ls | cat | touch | mkdir | cd | vfs | vim | stress | tcpip | csc | ccbpf | screen | bpf_hook | bpf_unhook | bpf_put\r\n");
 
-  while (1)
-  {
-    shell_poll();
-    LED_Task();
-  }
+  scheduler_init();
+  stress_init_status = rtos_stress_init();
+  task_create(ShellTask, 4096, NULL, 1, 12, 0, &shell_task);
+  task_create(ScreenTask, 1024, NULL, 50, 20, 0, &screen_task);
+  LCD_DrawStatusLine(88, "HOOK:");
+  LCD_DrawStatusLine(112, "HELLO WORLD");
+  printf("RTOS init complete: shell=%s screen=%s monitor=%s stress=%s\r\n",
+         (shell_task != NULL) ? "OK" : "FAIL",
+         (screen_task != NULL) ? "OK" : "FAIL",
+         "SKIP",
+         (stress_init_status == 0) ? "OK" : "FAIL");
+  scheduler_start();
+
+  while (1) {}
 }
 
 void SystemClock_Config(void)
@@ -239,21 +272,59 @@ static void USART1_WriteChar(uint8_t ch)
   USART1->TDR = ch;
 }
 
-static void LED_Task(void)
+static void ShellTask(void *arg)
 {
-  static uint32_t last_tick = 0U;
-  static uint8_t led_on = 0U;
-  uint32_t now;
-  uint32_t interval;
+  (void)arg;
 
-  now = HAL_GetTick();
-  interval = (led_on != 0U) ? 20U : 980U;
-  if ((now - last_tick) < interval)
+  printf("RTOS shell task started\r\n");
+  for (;;)
   {
-    return;
+    shell_main();
   }
+}
 
-  last_tick = now;
-  led_on ^= 1U;
-  HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, (led_on != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+static void LCD_DrawStatusLine(uint16_t y, const char *text)
+{
+  ST7735_LCD_Driver.FillRect(&st7735_pObj, 0, y, ST7735Ctx.Width, 16U, BLACK);
+  LCD_ShowString(8, y, ST7735Ctx.Width, 16, 16, (uint8_t *)text);
+}
+
+static void ScreenTask(void *arg)
+{
+  struct screen_hook_frame frame;
+  uint32_t hook_ret;
+  char line[64];
+  uint32_t page;
+
+  (void)arg;
+  for (;;)
+  {
+    frame.tick = g_screen_tick++;
+    frame.page = 0U;
+    hook_ret = hook_run("hook_sched", (uint8_t *)&frame, sizeof(frame));
+    page = hook_ret & 1U;
+    g_screen_tick_debug = frame.tick;
+    g_screen_page_debug = page;
+    if (page != g_last_screen_page)
+    {
+      g_last_screen_page = page;
+      snprintf(line, sizeof(line), "%s", kScreenLines[page]);
+      LCD_DrawStatusLine(112, line);
+    }
+    task_delay(1000U);
+  }
+}
+
+static void MonitorTask(void *arg)
+{
+  (void)arg;
+
+  printf("RTOS monitor task started\r\n");
+  for (;;)
+  {
+    printf("[rtos] tick=%lu pendsv=%u\r\n",
+           (unsigned long)rtos_now_time(),
+           (unsigned)schedule_PendSV);
+    task_delay(2000U);
+  }
 }

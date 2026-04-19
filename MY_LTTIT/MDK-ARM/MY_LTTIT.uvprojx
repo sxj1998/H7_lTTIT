@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT96</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../Drivers/BSP/ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../RTOS/include;../RTOS/port;../TcpIp/include;../CSC;../CSC/ccnet/include;../CSC/scp/include;../CSC/ccrpc/include;../ccBPF;../ccBPF/compiler/backend/include;../ccBPF/compiler/frontend/include;../ccBPF/compiler/ir/include;../ccBPF/vm/bpf/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../Drivers/BSP/ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -519,6 +519,21 @@
               <FileType>1</FileType>
               <FilePath>../Src/lttit_demo.c</FilePath>
             </File>
+            <File>
+              <FileName>rtos_stress.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/rtos_stress.c</FilePath>
+            </File>
+            <File>
+              <FileName>tcpip_demo.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/tcpip_demo.c</FilePath>
+            </File>
+            <File>
+              <FileName>csc_bpf_demo.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/csc_bpf_demo.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -653,6 +668,166 @@
               <FileName>vim.c</FileName>
               <FileType>1</FileType>
               <FilePath>../vim/source/vim.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/RTOS</GroupName>
+          <Files>
+            <File>
+              <FileName>port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/port/port.c</FilePath>
+            </File>
+            <File>
+              <FileName>mequeue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mequeue.c</FilePath>
+            </File>
+            <File>
+              <FileName>mutex.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mutex.c</FilePath>
+            </File>
+            <File>
+              <FileName>PCqueue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/PCqueue.c</FilePath>
+            </File>
+            <File>
+              <FileName>RWlock.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/RWlock.c</FilePath>
+            </File>
+            <File>
+              <FileName>schedule.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/schedule.c</FilePath>
+            </File>
+            <File>
+              <FileName>sem.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/sem.c</FilePath>
+            </File>
+            <File>
+              <FileName>timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/timer.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/TcpIp</GroupName>
+          <Files>
+            <File>
+              <FileName>buf.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../TcpIp/source/buf.c</FilePath>
+            </File>
+            <File>
+              <FileName>litterTCP.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../TcpIp/source/litterTCP.c</FilePath>
+            </File>
+            <File>
+              <FileName>tcpip_loopif.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../TcpIp/port/tcpip_loopif.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/CSC</GroupName>
+          <Files>
+            <File>
+              <FileName>ccnet.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../CSC/ccnet/source/ccnet.c</FilePath>
+            </File>
+            <File>
+              <FileName>scp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../CSC/scp/source/scp.c</FilePath>
+            </File>
+            <File>
+              <FileName>rpc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../CSC/ccrpc/source/rpc.c</FilePath>
+            </File>
+            <File>
+              <FileName>rpc_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../CSC/ccrpc/source/rpc_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>rpc_tlv.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../CSC/ccrpc/source/rpc_tlv.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/ccBPF</GroupName>
+          <Files>
+            <File>
+              <FileName>inter.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/frontend/source/inter.c</FilePath>
+            </File>
+            <File>
+              <FileName>lexer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/frontend/source/lexer.c</FilePath>
+            </File>
+            <File>
+              <FileName>parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/frontend/source/parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>symbols.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/frontend/source/symbols.c</FilePath>
+            </File>
+            <File>
+              <FileName>ir.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/ir/source/ir.c</FilePath>
+            </File>
+            <File>
+              <FileName>bpf_builder.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/backend/source/bpf_builder.c</FilePath>
+            </File>
+            <File>
+              <FileName>controlflow.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/backend/source/controlflow.c</FilePath>
+            </File>
+            <File>
+              <FileName>ir_lowering.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/backend/source/ir_lowering.c</FilePath>
+            </File>
+            <File>
+              <FileName>layout.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/backend/source/layout.c</FilePath>
+            </File>
+            <File>
+              <FileName>selection.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/compiler/backend/source/selection.c</FilePath>
+            </File>
+            <File>
+              <FileName>bpf_filter.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/vm/bpf/source/bpf_filter.c</FilePath>
+            </File>
+            <File>
+              <FileName>ccbpf.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../ccBPF/vm/bpf/source/ccbpf.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1119,7 +1294,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT96,W25Qxx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../RTOS/include;../RTOS/port;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1299,6 +1474,11 @@
               <FileType>1</FileType>
               <FilePath>../Src/lttit_demo.c</FilePath>
             </File>
+            <File>
+              <FileName>rtos_stress.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/rtos_stress.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -1433,6 +1613,51 @@
               <FileName>vim.c</FileName>
               <FileType>1</FileType>
               <FilePath>../vim/source/vim.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/RTOS</GroupName>
+          <Files>
+            <File>
+              <FileName>port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/port/port.c</FilePath>
+            </File>
+            <File>
+              <FileName>mequeue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mequeue.c</FilePath>
+            </File>
+            <File>
+              <FileName>mutex.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mutex.c</FilePath>
+            </File>
+            <File>
+              <FileName>PCqueue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/PCqueue.c</FilePath>
+            </File>
+            <File>
+              <FileName>RWlock.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/RWlock.c</FilePath>
+            </File>
+            <File>
+              <FileName>schedule.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/schedule.c</FilePath>
+            </File>
+            <File>
+              <FileName>sem.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/sem.c</FilePath>
+            </File>
+            <File>
+              <FileName>timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/timer.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1899,7 +2124,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT18</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../RTOS/include;../RTOS/port;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2079,6 +2304,11 @@
               <FileType>1</FileType>
               <FilePath>../Src/lttit_demo.c</FilePath>
             </File>
+            <File>
+              <FileName>rtos_stress.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/rtos_stress.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2213,6 +2443,51 @@
               <FileName>vim.c</FileName>
               <FileType>1</FileType>
               <FilePath>../vim/source/vim.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/RTOS</GroupName>
+          <Files>
+            <File>
+              <FileName>port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/port/port.c</FilePath>
+            </File>
+            <File>
+              <FileName>mequeue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mequeue.c</FilePath>
+            </File>
+            <File>
+              <FileName>mutex.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mutex.c</FilePath>
+            </File>
+            <File>
+              <FileName>PCqueue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/PCqueue.c</FilePath>
+            </File>
+            <File>
+              <FileName>RWlock.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/RWlock.c</FilePath>
+            </File>
+            <File>
+              <FileName>schedule.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/schedule.c</FilePath>
+            </File>
+            <File>
+              <FileName>sem.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/sem.c</FilePath>
+            </File>
+            <File>
+              <FileName>timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/timer.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -2679,7 +2954,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32H750xx,TFT18,W25Qxx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
+              <IncludePath>../Inc;../lib/include;../mg/include;../shell/include;../fs/include;../vfs/include;../vim/include;../RTOS/include;../RTOS/port;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;..\Drivers\BSP\ST7735</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -2859,6 +3134,11 @@
               <FileType>1</FileType>
               <FilePath>../Src/lttit_demo.c</FilePath>
             </File>
+            <File>
+              <FileName>rtos_stress.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Src/rtos_stress.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -2993,6 +3273,51 @@
               <FileName>vim.c</FileName>
               <FileType>1</FileType>
               <FilePath>../vim/source/vim.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>lttit/RTOS</GroupName>
+          <Files>
+            <File>
+              <FileName>port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/port/port.c</FilePath>
+            </File>
+            <File>
+              <FileName>mequeue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mequeue.c</FilePath>
+            </File>
+            <File>
+              <FileName>mutex.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/mutex.c</FilePath>
+            </File>
+            <File>
+              <FileName>PCqueue.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/PCqueue.c</FilePath>
+            </File>
+            <File>
+              <FileName>RWlock.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/RWlock.c</FilePath>
+            </File>
+            <File>
+              <FileName>schedule.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/schedule.c</FilePath>
+            </File>
+            <File>
+              <FileName>sem.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/sem.c</FilePath>
+            </File>
+            <File>
+              <FileName>timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../RTOS/source/timer.c</FilePath>
             </File>
           </Files>
         </Group>

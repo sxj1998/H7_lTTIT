@@ -1,0 +1,75 @@
+SEGGER J-Link Commander V6.86 (Compiled Sep 24 2020 17:33:12)
+DLL version V7.22b, compiled Jun 17 2021 17:22:49
+
+
+J-Link Command File read successfully.
+Processing script file...
+
+J-Link connection not established yet but required for command.
+Connecting to J-Link via USB...O.K.
+Firmware: J-Link V9 compiled May  7 2021 16:26:12
+Hardware version: V9.60
+S/N: 69606476
+License(s): GDB, RDI, FlashBP, FlashDL, JFlash
+VTref=3.250V
+Target connection not established yet but required for command.
+Please specify device / core. <Default>: STM32H750VB
+Type '?' for selection dialog
+Device>Please specify target interface:
+  J) JTAG (Default)
+  S) SWD
+  T) cJTAG
+TIF>Specify target interface speed [kHz]. <Default>: 4000 kHz
+Speed>ERROR while parsing value for speed. Using default: 4000 kHz.
+Device "STM32H750VB" selected.
+
+
+Connecting to target via SWD
+Found SW-DP with ID 0x6BA02477
+Found SW-DP with ID 0x6BA02477
+DPIDR: 0x6BA02477
+Scanning AP map to find all available APs
+AP[3]: Stopped AP scan as end of AP map has been reached
+AP[0]: AHB-AP (IDR: 0x84770001)
+AP[1]: AHB-AP (IDR: 0x84770001)
+AP[2]: APB-AP (IDR: 0x54770002)
+Iterating through AP map to find AHB-AP to use
+AP[0]: Core found
+AP[0]: AHB-AP ROM base: 0xE00FE000
+CPUID register: 0x411FC271. Implementer code: 0x41 (ARM)
+Found Cortex-M7 r1p1, Little endian.
+FPUnit: 8 code (BP) slots and 0 literal slots
+CoreSight components:
+ROMTbl[0] @ E00FE000
+ROMTbl[0][0]: E00FF000, CID: B105100D, PID: 000BB4C7 ROM Table
+ROMTbl[1] @ E00FF000
+ROMTbl[1][0]: E000E000, CID: B105E00D, PID: 000BB00C SCS-M7
+ROMTbl[1][1]: E0001000, CID: B105E00D, PID: 000BB002 DWT
+ROMTbl[1][2]: E0002000, CID: B105E00D, PID: 000BB00E FPB-M7
+ROMTbl[1][3]: E0000000, CID: B105E00D, PID: 000BB001 ITM
+ROMTbl[0][1]: E0041000, CID: B105900D, PID: 001BB975 ETM-M7
+ROMTbl[0][2]: E0043000, CID: B105900D, PID: 004BB906 CTI
+Cache: Separate I- and D-cache.
+I-Cache L1: 16 KiB, 256 Sets, 32 Bytes/Line, 2-Way
+D-Cache L1: 16 KiB, 128 Sets, 32 Bytes/Line, 4-Way
+Cortex-M7 identified.
+Reset delay: 0 ms
+Reset type NORMAL: Resets core & peripherals via SYSRESETREQ & VECTRESET bit.
+Reset: Halt core after reset via DEMCR.VC_CORERESET.
+Reset: Reset device via AIRCR.SYSRESETREQ.
+
+Downloading file [MY_LTTIT\MY_LTTIT.hex]...
+J-Link: Flash download: Bank 0 @ 0x08000000: 1 range affected (131072 bytes)
+J-Link: Flash download: Total: 1.592s (Prepare: 0.183s, Compare: 0.087s, Erase: 0.813s, Program & Verify: 0.457s, Restore: 0.050s)
+J-Link: Flash download: Program & Verify speed: 279 KiB/s
+O.K.
+
+Reset delay: 0 ms
+Reset type NORMAL: Resets core & peripherals via SYSRESETREQ & VECTRESET bit.
+Reset: Halt core after reset via DEMCR.VC_CORERESET.
+Reset: Reset device via AIRCR.SYSRESETREQ.
+
+
+
+Script processing completed.
+
